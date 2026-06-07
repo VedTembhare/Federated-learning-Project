@@ -1,0 +1,70 @@
+"""
+configs/config.py
+Updated for: The Movies Dataset (Kaggle) + ratings_small.csv
+  671 users | 9,066 movies | 99,850 ratings (ALL rows kept)
+
+KEY CHANGES FOR 90%+ ACCURACY:
+  1. NUM_USERS / NUM_ITEMS updated after running build_dataset.py
+  2. BERT_UNFREEZE_LAYERS = 0  — fully freeze BERT
+     With 99,850 rows BERT fine-tuning overfits. Frozen BERT +
+     good text projection is enough and trains 10x faster.
+  3. DROPOUT_RATE = 0.4  — more regularisation for larger dataset
+  4. BASELINE_EPOCHS = 5  — fewer epochs needed with 10x more data
+  5. TEXT_SEQ_LEN = 64   — enough for plot summaries, faster than 128
+  6. FL_FINETUNE_EPOCHS = 3  — keeps post-FL step fast
+  7. AE_LOSS_WEIGHT = 0.001  — tiny AE loss so Focal Loss dominates
+"""
+import torch
+
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# ── Dataset sizes (update after running build_dataset.py) ────────────────────
+NUM_USERS  = 671       # printed by build_dataset.py as NUM_USERS
+NUM_ITEMS  = 9_025     # printed by build_dataset.py as NUM_ITEMS
+NUM_GENRES = 10
+
+# ── Model dims ────────────────────────────────────────────────────────────────
+LATENT_DIM    = 256    # wider bottleneck — more capacity with larger dataset
+USER_EMB_DIM  = 64
+ITEM_EMB_DIM  = 64
+GENRE_EMB_DIM = 16
+
+# ── Image ─────────────────────────────────────────────────────────────────────
+IMG_SIZE = 64
+
+# ── Training ──────────────────────────────────────────────────────────────────
+BATCH_SIZE      = 64       # larger batch = more stable gradients on 99k rows
+LEARNING_RATE   = 3e-4
+BASELINE_EPOCHS = 5        # 5 is enough with 99k rows (was 12 on 9k rows)
+AE_LOSS_WEIGHT  = 0.001    # very small — Focal Loss must dominate
+DROPOUT_RATE    = 0.4      # stronger regularisation for larger dataset
+
+# ── BERT fine-tuning ──────────────────────────────────────────────────────────
+# 0 = fully frozen BERT (recommended)
+# Even with 99k rows, BERT fine-tuning risks overfitting the plot summaries.
+# Frozen BERT gives stable 768-dim features; the projection head adapts them.
+BERT_UNFREEZE_LAYERS = 0
+
+# ── Data split ────────────────────────────────────────────────────────────────
+TRAIN_RATIO = 0.80    # 79,880 train rows
+VAL_RATIO   = 0.10    # 9,985 val rows
+
+# ── Federated ─────────────────────────────────────────────────────────────────
+NUM_CLUSTERS       = 8       # 8 genre-based clients (client 8 always empty, skip)
+CLUSTER_STRATEGY   = "genre"
+NUM_FL_ROUNDS      = 8       # 8 rounds of genre-specific specialisation
+LOCAL_EPOCHS       = 1       # 1 local epoch per round prevents client drift
+LOCAL_LR_FACTOR    = 0.8     # client LR = 80% of baseline LR
+FL_MOMENTUM        = 0.25    # server momentum: 75% new + 25% old global
+FL_FINETUNE_EPOCHS = 3       # post-FL fine-tune on full train set
+MIN_CLUSTER_SIZE   = 5
+
+# ── Text ──────────────────────────────────────────────────────────────────────
+TEXT_SEQ_LEN = 64     # 64 tokens captures most plot summaries (faster than 128)
+
+# ── Eval ──────────────────────────────────────────────────────────────────────
+TOP_K = 10
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+DATA_PATH       = "data/mmimdb_dataset.csv"
+MODEL_SAVE_PATH = "outputs/best_model.pth"
